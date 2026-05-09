@@ -1,0 +1,35 @@
+[package]
+name = "file-transfer"
+version = "2.0.0"
+description = "局域网文件传输工具 - Tauri Edition"
+authors = ["xiamu"]
+edition = "2021"
+
+[lib]
+name = "file_transfer_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+reqwest = { version = "0.12", features = ["stream"] }
+suppaftp = "6"
+local-ip-address = "0.6"
+regex-lite = "0.1"
+url = "2"
+percent-encoding = "2"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

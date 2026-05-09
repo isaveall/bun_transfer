@@ -12,9 +12,9 @@ let destinations = [];
 let selectedIndex = -1;
 let editingId = null;
 
-const typeIcons = { local: '🌐', ftp: '📁', sftp: '🔒', webdav: '☁️' };
-const typeLabels = { local: '本地IP', ftp: 'FTP', sftp: 'SFTP', webdav: 'WebDAV' };
-const defaultPorts = { local: 34567, ftp: 21, sftp: 22, webdav: 80 };
+const typeIcons = { local: '🌐', ftp: '📁', sftp: '🔒', webdav: '☁️', smb: '🖥️' };
+const typeLabels = { local: '本地IP', ftp: 'FTP', sftp: 'SFTP', webdav: 'WebDAV', smb: 'SMB' };
+const defaultPorts = { local: 34567, ftp: 21, sftp: 22, webdav: 80, smb: 445 };
 
 // ---- 初始化 ----
 async function init() {
@@ -112,7 +112,7 @@ function renderList() {
 function buildUrl(d) {
   if (d.type === 'local') return `${d.host}:${d.port}`;
   const user = d.user ? `${encodeURIComponent(d.user)}:${encodeURIComponent(d.pass || '')}@` : '';
-  
+
   // 确定协议
   let protocol = d.type;
   if (d.type === 'webdav') {
@@ -122,7 +122,11 @@ function buildUrl(d) {
     // FTP 使用 TLS 时使用 ftps
     protocol = 'ftps';
   }
-  
+
+  if (d.type === 'smb') {
+    return `smb://${user}${d.host}:${d.port}/${d.share || ''}${d.path || '/'}`;
+  }
+
   return `${protocol}://${user}${d.host}:${d.port}${d.path || '/'}`;
 }
 
@@ -187,27 +191,42 @@ function editSelected() {
   $('#loginRow').style.display = d.type === 'local' ? 'none' : 'flex';
   $('#authRow').style.display = d.type === 'local' ? 'none' : 'flex';
 
-  // FTP/SFTP特定配置
+  // FTP/SFTP/SMB特定配置
   if (d.type === 'ftp') {
     // 显示FTP特定配置
     if ($('#ftpConfig')) $('#ftpConfig').style.display = 'block';
     // 显示匿名登录复选框
     if ($('#ftpAnonymous')) $('#ftpAnonymous').parentElement.style.display = 'flex';
-    
+
     // 填充FTP配置
     if ($('#ftpAnonymous')) $('#ftpAnonymous').checked = d.anonymous || false;
     if ($('#ftpMode')) $('#ftpMode').value = d.ftpMode || 'passive';
     if ($('#ftpTls')) $('#ftpTls').value = d.tls || 'none';
+    // 隐藏SMB配置
+    if ($('#smbConfig')) $('#smbConfig').style.display = 'none';
   } else if (d.type === 'sftp') {
     // SFTP不需要额外配置，隐藏FTP配置
     if ($('#ftpConfig')) $('#ftpConfig').style.display = 'none';
     // 隐藏匿名登录复选框
     if ($('#ftpAnonymous')) $('#ftpAnonymous').parentElement.style.display = 'none';
+    // 隐藏SMB配置
+    if ($('#smbConfig')) $('#smbConfig').style.display = 'none';
+  } else if (d.type === 'smb') {
+    // 隐藏FTP配置
+    if ($('#ftpConfig')) $('#ftpConfig').style.display = 'none';
+    if ($('#ftpAnonymous')) $('#ftpAnonymous').parentElement.style.display = 'none';
+    // 显示SMB配置
+    if ($('#smbConfig')) $('#smbConfig').style.display = 'block';
+    // 填充SMB配置
+    if ($('#formShare')) $('#formShare').value = d.share || '';
+    if ($('#formDomain')) $('#formDomain').value = d.domain || 'WORKGROUP';
   } else {
-    // 其他类型隐藏FTP/SFTP配置
+    // 其他类型隐藏FTP/SFTP/SMB配置
     if ($('#ftpConfig')) $('#ftpConfig').style.display = 'none';
     // 隐藏匿名登录复选框
     if ($('#ftpAnonymous')) $('#ftpAnonymous').parentElement.style.display = 'none';
+    // 隐藏SMB配置
+    if ($('#smbConfig')) $('#smbConfig').style.display = 'none';
   }
 
   // 按钮文字
@@ -239,27 +258,40 @@ function openModal(type) {
   $('#loginRow').style.display = type === 'local' ? 'none' : 'flex';
   $('#authRow').style.display = type === 'local' ? 'none' : 'flex';
 
-    // FTP/SFTP特定配置
+    // FTP/SFTP/SMB特定配置
     if (type === 'ftp') {
       // 显示FTP特定配置
       if ($('#ftpConfig')) $('#ftpConfig').style.display = 'block';
       // 显示匿名登录复选框
       if ($('#ftpAnonymous')) $('#ftpAnonymous').parentElement.style.display = 'flex';
-      
+
       // 设置默认值
       if ($('#ftpAnonymous')) $('#ftpAnonymous').checked = false;
       if ($('#ftpMode')) $('#ftpMode').value = 'passive';
       if ($('#ftpTls')) $('#ftpTls').value = 'none';
+      // 隐藏SMB配置
+      if ($('#smbConfig')) $('#smbConfig').style.display = 'none';
     } else if (type === 'sftp') {
       // SFTP不需要额外配置，隐藏FTP配置
       if ($('#ftpConfig')) $('#ftpConfig').style.display = 'none';
       // 隐藏匿名登录复选框
       if ($('#ftpAnonymous')) $('#ftpAnonymous').parentElement.style.display = 'none';
-    } else {
-      // 其他类型隐藏FTP/SFTP配置
+      // 隐藏SMB配置
+      if ($('#smbConfig')) $('#smbConfig').style.display = 'none';
+    } else if (type === 'smb') {
+      // 隐藏FTP配置
       if ($('#ftpConfig')) $('#ftpConfig').style.display = 'none';
-      // 隐藏匿名登录复选框
       if ($('#ftpAnonymous')) $('#ftpAnonymous').parentElement.style.display = 'none';
+      // 显示SMB配置
+      if ($('#smbConfig')) $('#smbConfig').style.display = 'block';
+      // 设置默认值
+      if ($('#formShare')) $('#formShare').value = '';
+      if ($('#formDomain')) $('#formDomain').value = 'WORKGROUP';
+    } else {
+      // 其他类型隐藏所有配置
+      if ($('#ftpConfig')) $('#ftpConfig').style.display = 'none';
+      if ($('#ftpAnonymous')) $('#ftpAnonymous').parentElement.style.display = 'none';
+      if ($('#smbConfig')) $('#smbConfig').style.display = 'none';
     }
 
   const lbl2 = $('#btnSaveLabel');
@@ -310,6 +342,9 @@ async function saveModal() {
   } else if (type === 'sftp') {
     // SFTP不需要额外配置
     dest.tls = 'none';
+  } else if (type === 'smb') {
+    dest.share = $('#formShare') ? $('#formShare').value.trim() : '';
+    dest.domain = $('#formDomain') ? $('#formDomain').value.trim() : 'WORKGROUP';
   }
 
   if (editingId) {

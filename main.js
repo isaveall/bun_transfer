@@ -15,6 +15,7 @@ const crypto = require('crypto');
 // ---- 远程传输依赖 ----
 const { Client: SSHClient } = require('ssh2');
 const FTPClient = require('ftp-client');
+const SMB2 = require('smb2');
 let createWebDAVClient = null;
 function loadWebDAV() {
   if (createWebDAVClient) return;
@@ -539,7 +540,7 @@ function loadDestinations() {
         }
         
         // 必须有type字段
-        if (!dest.type || !['local', 'ftp', 'sftp', 'webdav'].includes(dest.type)) {
+        if (!dest.type || !['local', 'ftp', 'sftp', 'webdav', 'smb'].includes(dest.type)) {
           Logger.warn('跳过无效目的地类型', { type: dest.type });
           return false;
         }
@@ -616,7 +617,7 @@ function parseUrl(url) {
     const type = u.protocol.replace(':', '').toLowerCase();
     
     // 验证协议
-    const allowedProtocols = ['ftp', 'sftp', 'http', 'https', 'webdav', 'ftps', 'local'];
+    const allowedProtocols = ['ftp', 'sftp', 'http', 'https', 'webdav', 'ftps', 'local', 'smb'];
     if (!allowedProtocols.includes(type)) {
       Logger.warn('不支持的协议', { type, url });
       return null;
@@ -630,6 +631,8 @@ function parseUrl(url) {
       destType = 'ftp';
     } else if (type === 'local') {
       destType = 'local';
+    } else if (type === 'smb') {
+      destType = 'smb';
     }
     
     // 验证主机名
@@ -656,6 +659,7 @@ function parseUrl(url) {
         case 'http': port = 80; break;
         case 'webdav': port = 80; break;
         case 'local': port = 34567; break;
+        case 'smb': port = 445; break;
         default: port = 80;
       }
     }
@@ -678,16 +682,26 @@ function parseUrl(url) {
     
     // 清理路径
     let pathname = u.pathname || '/';
+    let share = '';
     try {
       pathname = Security.sanitizePath(pathname);
       if (!pathname.startsWith('/')) {
         pathname = '/' + pathname;
       }
+      // SMB URL: smb://host/share/path — extract share name from first path segment
+      if (type === 'smb') {
+        const pathParts = pathname.split('/').filter(p => p);
+        if (pathParts.length > 0) {
+          share = pathParts[0];
+          pathname = '/' + pathParts.slice(1).join('/');
+          if (pathname === '/') pathname = '/';
+        }
+      }
     } catch (e) {
       Logger.warn('路径清理失败，使用默认路径', { original: u.pathname });
       pathname = '/';
     }
-    
+
     const result = {
       type: destType,
       host: u.hostname,
@@ -695,6 +709,7 @@ function parseUrl(url) {
       user,
       pass,
       path: pathname,
+      share: share,
       protocol: type,
       raw: url
     };
@@ -2217,6 +2232,181 @@ async function uploadWebDAV(filePaths, destInfo) {
   Logger.info('WebDAV上传完成', { host: destInfo.host });
 }
 
+// SMB 上传
+async function uploadSmb(filePaths, destInfo) {
+  Logger.info('开始SMB上传', { host: destInfo.host, port: destInfo.port, share: destInfo.share, fileCount: filePaths.length });
+
+  // 验证目标信息
+  if (!Security.validateIP(destInfo.host)) {
+    throw new Error('无效的SMB服务器地址');
+  }
+  if (!Security.validatePort(destInfo.port)) {
+    throw new Error('无效的SMB服务器端口');
+  }
+
+  if (mainWindow) mainWindow.webContents.send('send-status', { icon: '🔗', text: '正在连接...', detail: `${destInfo.host}:${destInfo.port}`, status: 'connecting' });
+
+  const shareName = destInfo.share || 'Shared';
+  const domain = destInfo.domain || 'WORKGROUP';
+
+  // 创建SMB2客户端
+  const smbClient = new SMB2({
+    share: `\\\\${destInfo.host}\\${shareName}`,
+    domain: domain,
+    username: destInfo.user || 'guest',
+    password: destInfo.pass || '',
+    port: destInfo.port || 445,
+    autoClose: true,
+  });
+
+  // 将回调方法转为Promise
+  const smbMkdir = (dirPath) => new Promise((resolve, reject) => {
+    smbClient.mkdir(dirPath, (err) => {
+      // 目录已存在不算错误
+      if (err && err.code !== 'EEXIST' && !err.message?.includes('already exists')) {
+        reject(err);
+      } else {
+        resolve();
+      }
+    });
+  });
+
+  const smbWriteFile = (filePath, data) => new Promise((resolve, reject) => {
+    smbClient.writeFile(filePath, data, (err) => {
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+
+  try {
+    // 测试连接：尝试读取共享根目录
+    await new Promise((resolve, reject) => {
+      smbClient.readdir('/', (err, files) => {
+        if (err) {
+          Logger.error('SMB连接测试失败', { host: destInfo.host, share: shareName, error: err.message });
+          reject(new Error(`SMB连接失败: ${err.message}`));
+        } else {
+          Logger.debug('SMB连接测试成功', { host: destInfo.host, share: shareName, files: files?.length });
+          resolve();
+        }
+      });
+    });
+
+    if (mainWindow) mainWindow.webContents.send('send-status', { icon: '✅', text: '连接验证成功', detail: `已连接到 ${destInfo.host}\\${shareName}`, status: 'connected' });
+  } catch (err) {
+    throw new Error(`SMB连接失败: ${err.message}`);
+  }
+
+  // 更新发送状态
+  AppState.sending.isSending = true;
+  AppState.sending.startTime = Date.now();
+  AppState.sending.totalFiles = filePaths.length;
+  AppState.sending.totalSize = filePaths.reduce((sum, f) => sum + f.size, 0);
+  AppState.sending.sentBytes = 0;
+
+  for (let i = 0; i < filePaths.length; i++) {
+    // 检查是否取消
+    if (sendCancelled || AppState.sending.cancelled) {
+      Logger.info('SMB上传被用户取消');
+      try { smbClient.close(); } catch(e) {}
+      throw new Error('用户取消发送');
+    }
+
+    const fp = filePaths[i];
+
+    // 验证文件名
+    if (!Security.validateFileName(fp.name)) {
+      Logger.warn('跳过无效文件名', { name: fp.name });
+      continue;
+    }
+
+    const remoteBase = destInfo.path || '/';
+    const remotePath = path.posix.join(remoteBase, fp.name).replace(/\\/g, '/');
+
+    if (mainWindow) {
+      mainWindow.webContents.send('send-file-start', { fileName: fp.name, currentFile: i + 1, totalFiles: filePaths.length });
+    }
+
+    // 空目录占位：只创建目录不上传文件
+    if (fp.isEmptyDir) {
+      try {
+        await smbMkdir(remotePath);
+      } catch(e) {
+        Logger.warn('SMB创建空目录失败', { path: remotePath, error: e.message });
+      }
+      Logger.debug('跳过空目录', { dir: fp.name });
+      if (mainWindow) {
+        mainWindow.webContents.send('send-progress', {
+          fileName: fp.name,
+          fileProgress: 100,
+          totalProgress: Utils.calculateProgress(i + 1, filePaths.length),
+          sentBytes: filePaths.slice(0, i + 1).reduce((s, f) => s + f.size, 0),
+          totalBytes: filePaths.reduce((s, f) => s + f.size, 0),
+          currentFile: i + 1,
+          totalFiles: filePaths.length
+        });
+      }
+      continue;
+    }
+
+    // 确保远程目录存在
+    const remoteDir = path.posix.dirname(remotePath);
+    if (remoteDir && remoteDir !== '.') {
+      const parts = remoteDir.split('/').filter(p => p);
+      let cur = '';
+      for (const part of parts) {
+        cur += '/' + part;
+        try {
+          await smbMkdir(cur);
+        } catch(e) {
+          Logger.warn('SMB创建目录失败', { dir: cur, error: e.message });
+        }
+      }
+    }
+
+    // 空文件处理
+    if (fp.size === 0) {
+      Logger.debug('上传空文件', { file: fp.name });
+      try {
+        await smbWriteFile(remotePath, Buffer.alloc(0));
+      } catch (err) {
+        Logger.error('SMB上传失败', { file: fp.name, error: err.message });
+        throw new Error(`SMB上传失败: ${err.message}`);
+      }
+    }
+
+    Logger.debug('开始上传文件', { file: fp.name, size: fp.size, remote: remotePath });
+
+    try {
+      // 读取文件并写入SMB
+      const fileData = fs.readFileSync(fp.path);
+      await smbWriteFile(remotePath, fileData);
+
+      AppState.sending.sentBytes += fp.size;
+
+      Logger.debug('文件上传完成', { file: fp.name });
+
+      if (mainWindow) {
+        mainWindow.webContents.send('send-progress', {
+          fileName: fp.name,
+          fileProgress: 100,
+          totalProgress: Utils.calculateProgress(i + 1, filePaths.length),
+          sentBytes: filePaths.slice(0, i + 1).reduce((s, f) => s + f.size, 0),
+          totalBytes: filePaths.reduce((s, f) => s + f.size, 0),
+          currentFile: i + 1,
+          totalFiles: filePaths.length,
+        });
+      }
+    } catch (err) {
+      Logger.error('SMB上传失败', { file: fp.name, error: err.message });
+      throw new Error(`SMB上传失败: ${err.message}`);
+    }
+  }
+
+  try { smbClient.close(); } catch(e) {}
+  Logger.info('SMB上传完成', { host: destInfo.host, share: shareName });
+}
+
 // 本地 IP 传输（TCP）
 async function uploadLocal(filePaths, destInfo) {
   Logger.info('开始本地IP传输', { host: destInfo.host, port: destInfo.port, fileCount: filePaths.length });
@@ -2930,7 +3120,7 @@ ipcMain.handle('uninstall-context-menu', async () => {
 ipcMain.on('dest-window-close', () => { if (destWindow) destWindow.close(); });
 
 // ---- 发送文件（支持所有协议） ----
-ipcMain.handle('send-files', async (event, { targetIp, targetUrl, files }) => {
+ipcMain.handle('send-files', async (event, { targetIp, targetUrl, files, smbDomain }) => {
   sendCancelled = false;
   
   // 展开文件夹为文件列表
@@ -2965,7 +3155,12 @@ ipcMain.handle('send-files', async (event, { targetIp, targetUrl, files }) => {
   if (targetUrl) {
     const info = parseUrl(targetUrl);
     if (!info) throw new Error(`无法解析目标地址: ${targetUrl}`);
-    
+
+    // SMB特有字段：domain从IPC参数传入，覆盖URL解析结果
+    if (info.type === 'smb' && smbDomain) {
+      info.domain = smbDomain;
+    }
+
     switch (info.type) {
       case 'local':
         await uploadLocal(filePaths, info);
@@ -2979,6 +3174,9 @@ ipcMain.handle('send-files', async (event, { targetIp, targetUrl, files }) => {
       case 'http':
       case 'https':
         await uploadWebDAV(filePaths, info);
+        break;
+      case 'smb':
+        await uploadSmb(filePaths, info);
         break;
       default:
         throw new Error(`不支持的协议: ${info.type}`);

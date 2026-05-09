@@ -44,7 +44,8 @@ const tagLocal = $('#tagLocal');
 const tagFtp = $('#tagFtp');
 const tagSftp = $('#tagSftp');
 const tagWebdav = $('#tagWebdav');
-const typeIcons = { local: '🌐', ftp: '📁', sftp: '🔒', webdav: '☁️' };
+const tagSmb = $('#tagSmb');
+const typeIcons = { local: '🌐', ftp: '📁', sftp: '🔒', webdav: '☁️', smb: '🖥️' };
 
 // ---- 主题切换 ----
 const btnTheme = $('#btnTheme');
@@ -522,6 +523,7 @@ function updateProtocolTags() {
   tagFtp.style.display = 'none';
   tagSftp.style.display = 'none';
   tagWebdav.style.display = 'none';
+  tagSmb.style.display = 'none';
 
   const val = targetSelect.value;
   if (!val) return;
@@ -535,6 +537,7 @@ function updateProtocolTags() {
         case 'ftp': tagFtp.style.display = 'inline'; break;
         case 'sftp': tagSftp.style.display = 'inline'; break;
         case 'webdav': tagWebdav.style.display = 'inline'; break;
+        case 'smb': tagSmb.style.display = 'inline'; break;
       }
     }
   } else if (val.startsWith('lan:') || val.startsWith('manual:')) {
@@ -943,6 +946,9 @@ async function sendFiles() {
     if (!d) { alert('目标不存在'); return; }
     if (d.type === 'local') {
       targetIp = d.host;
+    } else if (d.type === 'smb') {
+      const user = d.user ? `${encodeURIComponent(d.user)}:${encodeURIComponent(d.pass || '')}@` : '';
+      targetUrl = `smb://${user}${d.host}:${d.port}/${d.share || 'Shared'}${d.path || '/'}`;
     } else {
       const user = d.user ? `${encodeURIComponent(d.user)}:${encodeURIComponent(d.pass || '')}@` : '';
       targetUrl = `${d.type}://${user}${d.host}:${d.port}${d.path || '/'}`;
@@ -967,6 +973,7 @@ async function sendFiles() {
       targetIp,
       targetUrl,
       files: files.map(f => ({ path: f.path, name: f.name, size: f.size, isFolder: f.isFolder || false })),
+      smbDomain: (d && d.type === 'smb') ? d.domain : undefined,
     });
   } catch (err) {
     sendCompleted = true;

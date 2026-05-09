@@ -1,81 +1,21 @@
 {
   "name": "file-transfer",
-  "version": "1.0.3",
-  "description": "局域网文件传输工具",
-  "main": "main.js",
+  "version": "2.0.0",
+  "description": "局域网文件传输工具 - Tauri Edition",
+  "type": "module",
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win",
-    "build:win64": "electron-builder --win --x64",
-    "build:nsis": "electron-builder --win nsis",
-    "build:mac": "electron-builder --mac",
-    "build:finder-extension": "./build-finder-extension.sh",
-    "build:mac-with-extension": "npm run build:finder-extension && npm run build:mac"
-  },
-  "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.1.8"
-  },
-  "build": {
-    "appId": "com.xiamu.filetransfer",
-    "productName": "文件传输",
-    "copyright": "Copyright © 2026",
-    "afterPack": "./afterPack.js",
-    "directories": {
-      "output": "dist",
-      "buildResources": "assets"
-    },
-    "files": [
-      "**/*",
-      "!node_modules/.cache/**",
-      "!dist/**"
-    ],
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": ["x64", "arm64"]
-        },
-        {
-          "target": "zip",
-          "arch": ["x64", "arm64"]
-        }
-      ],
-      "category": "public.app-category.utilities",
-      "extendInfo": {
-        "CFBundleDocumentTypes": [
-          {
-            "CFBundleTypeName": "All Files",
-            "CFBundleTypeRole": "Editor",
-            "LSItemContentTypes": ["public.item"],
-            "LSHandlerRank": "Alternate"
-          }
-        ]
-      }
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "文件传输"
-    }
+    "dev": "bun run dev-server.js",
+    "build": "echo 'static frontend — no build step'",
+    "tauri:dev": "bunx tauri dev",
+    "tauri:build": "bunx tauri build",
+    "check": "cd src-tauri && cargo check"
   },
   "dependencies": {
-    "basic-ftp": "^6.0.0",
-    "ftp-client": "^0.2.2",
-    "ssh2": "^1.17.0",
-    "webdav": "^5.9.0"
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/cli": "^2",
+    "@tauri-apps/plugin-dialog": "^2",
+    "@tauri-apps/plugin-fs": "^2",
+    "@tauri-apps/plugin-shell": "^2",
+    "@tauri-apps/plugin-opener": "^2"
   }
 }

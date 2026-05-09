@@ -3,6 +3,11 @@ node_modules/
 
 # Build output
 dist/
+build/
+out/
+
+# Rust / Tauri
+src-tauri/target/
 
 # Debug logs
 *.log
@@ -21,6 +26,3 @@ Thumbs.db
 # Environment
 .env
 .env.local
-
-# Electron-builder
-out/

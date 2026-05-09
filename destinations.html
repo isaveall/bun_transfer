@@ -45,6 +45,7 @@
             <div class="add-menu-item" data-type="ftp">📁 FTP</div>
             <div class="add-menu-item" data-type="sftp">🔒 SFTP</div>
             <div class="add-menu-item" data-type="webdav">☁️ WebDAV</div>
+            <div class="add-menu-item" data-type="smb">🖥️ SMB</div>
           </div>
         </div>
         <button id="btnDeleteDest" class="dest-btn" title="删除选中">
@@ -140,7 +141,7 @@
               <option value="active">主动模式</option>
             </select>
           </div>
-          
+
           <!-- 第二行：TLS/SSL -->
           <div class="form-row-sftp">
             <label>TLS/SSL:</label>
@@ -149,6 +150,18 @@
               <option value="explicit">Explicit</option>
               <option value="implicit">Implicit</option>
             </select>
+          </div>
+        </div>
+
+        <!-- SMB 特定配置 -->
+        <div id="smbConfig" style="display:none;">
+          <div class="form-row-sftp">
+            <label>共享名称:</label>
+            <input type="text" id="formShare" placeholder="例如: sharedocs" />
+          </div>
+          <div class="form-row-sftp">
+            <label>域/工作组:</label>
+            <input type="text" id="formDomain" placeholder="WORKGROUP" />
           </div>
         </div>
 

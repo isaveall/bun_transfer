@@ -65,6 +65,9 @@ pub fn run() {
             commands::write_debug_log,
             commands::validate_drag_file,
             commands::validate_drag_folder,
+            commands::window_minimize,
+            commands::window_maximize,
+            commands::window_close,
             commands::open_dest_manager,
             commands::dest_window_close,
         ])
@@ -75,5 +78,13 @@ pub fn run() {
 fn hostname() -> String {
     std::env::var("HOSTNAME")
         .or_else(|_| std::env::var("COMPUTERNAME"))
+        .or_else(|_| {
+            std::process::Command::new("hostname")
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8(o.stdout).ok())
+                .map(|s| s.trim().to_string())
+                .ok_or(std::env::VarError::NotPresent)
+        })
         .unwrap_or_else(|_| "unknown".into())
 }

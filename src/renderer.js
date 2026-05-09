@@ -183,24 +183,6 @@ async function setupEventListeners() {
     updateButtons();
   });
 
-  await listen('add-files-from-context', (e) => {
-    const newFiles = e.payload;
-    console.log('[Renderer] add-files-from-context:', JSON.stringify(newFiles));
-    if (newFiles && newFiles.length > 0) {
-      if (sendCompleted) {
-        files.forEach(f => { f.progress = 0; f.status = '等待'; });
-        sendCompleted = false;
-      }
-      const existingPaths = new Set(files.map(f => f.path));
-      const newUniqueFiles = newFiles.filter(f => !existingPaths.has(f.path));
-      if (newUniqueFiles.length === 0) return;
-      files.push(...newUniqueFiles.map(f => ({ ...f, progress: 0, status: '等待' })));
-      dropZone.style.display = 'none';
-      renderFileList();
-      updateButtons();
-    }
-  });
-
   await listen('port-changed', (e) => {
     localPort.textContent = e.payload.port;
   });
@@ -234,18 +216,9 @@ async function setupEventListeners() {
 
 // Window control via Tauri
 function setupWindowControls() {
-  const { getCurrentWindow } = window.__TAURI__?.window || {};
-  if (getCurrentWindow) {
-    const win = getCurrentWindow();
-    $('#btnMin')?.addEventListener('click', () => win.minimize());
-    $('#btnMax')?.addEventListener('click', () => win.toggleMaximize());
-    $('#btnClose')?.addEventListener('click', () => win.close());
-  } else {
-    // Fallback for dev without Tauri window API
-    $('#btnMin')?.addEventListener('click', () => invoke('window_minimize'));
-    $('#btnMax')?.addEventListener('click', () => invoke('window_maximize'));
-    $('#btnClose')?.addEventListener('click', () => invoke('window_close'));
-  }
+  $('#btnMin')?.addEventListener('click', () => invoke('window_minimize'));
+  $('#btnMax')?.addEventListener('click', () => invoke('window_maximize'));
+  $('#btnClose')?.addEventListener('click', () => invoke('window_close'));
 }
 
 // ---- Init ----

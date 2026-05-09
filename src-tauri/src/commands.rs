@@ -357,6 +357,31 @@ pub fn validate_drag_folder(folder_path: String, folder_name: String) -> Option<
 // ---- Window management ----
 
 #[tauri::command]
+pub fn window_minimize(handle: AppHandle) {
+    if let Some(w) = handle.get_webview_window("main") {
+        let _ = w.minimize();
+    }
+}
+
+#[tauri::command]
+pub fn window_maximize(handle: AppHandle) {
+    if let Some(w) = handle.get_webview_window("main") {
+        if w.is_maximized().unwrap_or(false) {
+            let _ = w.unmaximize();
+        } else {
+            let _ = w.maximize();
+        }
+    }
+}
+
+#[tauri::command]
+pub fn window_close(handle: AppHandle) {
+    if let Some(w) = handle.get_webview_window("main") {
+        let _ = w.close();
+    }
+}
+
+#[tauri::command]
 pub async fn open_dest_manager(handle: AppHandle) -> Result<(), String> {
     // Check if already open
     if handle.get_webview_window("destinations").is_some() {

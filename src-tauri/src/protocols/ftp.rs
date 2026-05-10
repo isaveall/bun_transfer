@@ -117,9 +117,9 @@ fn ftp_upload_sync(
         .map_err(|e| {
             let m = e.to_string();
             let msg = if m.contains("530") || m.contains("Login") || m.contains("incorrect") {
-                format!("FTP 身份验证失败 - 用户名或密码错误")
+                "FTP 身份验证失败 - 用户名或密码错误".to_string()
             } else if m.contains("421") {
-                format!("FTP 服务不可用 - 服务器已关闭连接")
+                "FTP 服务不可用 - 服务器已关闭连接".to_string()
             } else {
                 format!("FTP 登录失败: {}", m)
             };

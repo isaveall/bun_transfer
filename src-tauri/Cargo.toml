@@ -30,6 +30,11 @@ regex-lite = "0.1"
 url = "2"
 percent-encoding = "2"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSUserDefaults", "NSArray", "NSString", "NSObject", "NSDistributedNotificationCenter", "NSProcessInfo"] }
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSPasteboard", "NSWorkspace"] }
+
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

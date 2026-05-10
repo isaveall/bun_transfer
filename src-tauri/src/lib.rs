@@ -6,6 +6,7 @@ mod protocols;
 mod destinations;
 mod security;
 mod logger;
+mod macos_bridge;
 
 use std::sync::Mutex;
 
@@ -47,6 +48,9 @@ pub fn run() {
             // 启动设备发现
             tauri::async_runtime::spawn(discovery::start(handle.clone()));
 
+            // macOS 右键菜单服务注册
+            macos_bridge::init(&handle);
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -70,9 +74,13 @@ pub fn run() {
             commands::window_close,
             commands::open_dest_manager,
             commands::dest_window_close,
+            commands::get_pending_items,
         ])
-        .run(tauri::generate_context!())
-        .expect("启动应用失败");
+        .build(tauri::generate_context!())
+        .expect("构建应用失败")
+        .run(|app_handle, event| {
+            macos_bridge::handle_run_event(app_handle, &event);
+        });
 }
 
 fn hostname() -> String {

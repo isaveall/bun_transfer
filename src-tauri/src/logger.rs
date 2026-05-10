@@ -1,41 +1,12 @@
-use std::fs::{self, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 static LOG_FILE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-pub fn init(log_dir: &PathBuf) {
-    let _ = fs::create_dir_all(log_dir);
-    let log_file = log_dir.join("debug.log");
-
-    // Rotate if too large
-    if let Ok(meta) = fs::metadata(&log_file) {
-        if meta.len() > 10 * 1024 * 1024 {
-            let backup = log_dir.join(format!("debug.log.{}.bak", std::time::UNIX_EPOCH.elapsed().unwrap().as_secs()));
-            let _ = fs::rename(&log_file, &backup);
-        }
-    }
-
-    if let Ok(mut guard) = LOG_FILE.lock() {
-        *guard = Some(log_file);
-    }
-}
-
 pub fn debug(msg: &str) {
     write_log("DEBUG", msg);
-}
-
-pub fn info(msg: &str) {
-    write_log("INFO", msg);
-}
-
-pub fn warn(msg: &str) {
-    write_log("WARN", msg);
-}
-
-pub fn error(msg: &str) {
-    write_log("ERROR", msg);
 }
 
 fn write_log(level: &str, msg: &str) {

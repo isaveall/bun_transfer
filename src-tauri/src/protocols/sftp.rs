@@ -307,18 +307,16 @@ fn parse_sftp_error(stderr: &str, host: &str, user: &str) -> String {
     } else if lower.contains("no route") || lower.contains("unreachable") {
         format!("SFTP 网络不可达 - 无法访问 {}", host)
     } else if lower.contains("host key") || lower.contains("known_hosts") {
-        format!("SFTP 主机密钥验证失败 - 请检查远程主机密钥")
+        "SFTP 主机密钥验证失败 - 请检查远程主机密钥".to_string()
     } else if lower.contains("no such file") || lower.contains("not found") || lower.contains("stat failed") {
-        format!("SFTP 远程目录不存在 - 请检查远程路径是否正确")
+        "SFTP 远程目录不存在 - 请检查远程路径是否正确".to_string()
     } else if lower.contains("permission denied") && lower.contains("put") {
-        format!("SFTP 文件写入权限不足 - 请检查远程目录权限")
+        "SFTP 文件写入权限不足 - 请检查远程目录权限".to_string()
     } else if lower.contains("Couldn't open") {
         format!("SFTP 本地文件读取失败 - {}", stderr.trim())
     } else {
         // Extract meaningful line
-        let meaningful = stderr.lines()
-            .filter(|l| !l.trim().is_empty() && !l.starts_with("Connecting"))
-            .next_back()
+        let meaningful = stderr.lines().rfind(|l| !l.trim().is_empty() && !l.starts_with("Connecting"))
             .unwrap_or("未知错误");
         format!("SFTP 传输失败: {}", meaningful.trim())
     }

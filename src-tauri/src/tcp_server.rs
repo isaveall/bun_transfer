@@ -173,7 +173,7 @@ async fn handle_receive_connection(mut socket: TcpStream, handle: tauri::AppHand
 
         let _ = fs::write(&file_path, &data_buf[pos..pos + remaining]);
 
-        let progress = if *size > 0 { 100 } else { 100 };
+        let progress = 100;
         let _ = handle.emit("receive-progress", serde_json::json!({
             "fileName": name,
             "receivedBytes": remaining,

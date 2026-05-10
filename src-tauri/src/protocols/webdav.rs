@@ -80,7 +80,7 @@ pub async fn upload(
         // Ensure parent directories exist
         if let Some(parent) = Path::new(&fp.name).parent() {
             if let Some(p) = parent.to_str() {
-                if p != "" && p != "." {
+                if !p.is_empty() && p != "." {
                     let parts: Vec<&str> = p.split('/').filter(|s| !s.is_empty()).collect();
                     let mut cur = String::new();
                     for part in parts {

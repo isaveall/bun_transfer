@@ -43,7 +43,7 @@ pub async fn upload(
             let stderr = String::from_utf8_lossy(&output.stderr);
             let msg_lower = stderr.to_lowercase();
             if msg_lower.contains("authentication") || msg_lower.contains("login") || msg_lower.contains("password") || msg_lower.contains("permission denied") {
-                return Err(format!("SMB 身份验证失败 - 用户名或密码错误"));
+                return Err("SMB 身份验证失败 - 用户名或密码错误".to_string());
             } else if msg_lower.contains("no route") || msg_lower.contains("unreachable") || msg_lower.contains("host is down") {
                 return Err(format!("SMB 主机不可达 - {} 不在线或网络不通", dest.host));
             } else if msg_lower.contains("not found") || msg_lower.contains("no such") {

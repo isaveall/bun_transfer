@@ -25,26 +25,10 @@ pub fn validate_file_size(size: u64) -> bool {
     size <= 10 * 1024 * 1024 * 1024 // 10GB
 }
 
-pub fn validate_ip(ip: &str) -> bool {
-    ip.parse::<std::net::Ipv4Addr>().is_ok()
-}
-
-pub fn validate_port(port: u16) -> bool {
-    port >= 1024
-}
-
 pub fn generate_device_id() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     format!("{:x}", ts)
-}
-
-pub fn sanitize_path(input: &str) -> String {
-    input
-        .replace(&['<', '>', ':', '"', '|', '?', '*'][..], "")
-        .replace('\x00', "")
-        .trim()
-        .to_string()
 }
 
 /// Calculate total size and file count of a directory

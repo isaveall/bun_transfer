@@ -29,6 +29,7 @@ const api = {
   writeDebugLog: (msg) => invoke('write_debug_log', { msg }),
   validateDragFile: (fp) => invoke('validate_drag_file', { filePath: fp }),
   validateDragFolder: (fp, fn) => invoke('validate_drag_folder', { folderPath: fp, folderName: fn }),
+  getPendingItems: () => invoke('get_pending_items'),
 };
 
 // ---- State ----
@@ -212,6 +213,45 @@ async function setupEventListeners() {
     receiveFile.textContent = `❌ 接收失败: ${data.message}`;
     setTimeout(() => { receiveBar.style.display = 'none'; }, 5000);
   });
+
+  // ── macOS context menu integration ──
+  await listen('pending-files', async (e) => {
+    const { paths } = e.payload || {};
+    if (!paths || paths.length === 0) return;
+
+    if (sendCompleted) resetFilesForRetry();
+    const existingPaths = new Set(files.map(f => f.path));
+
+    for (const filePath of paths) {
+      if (existingPaths.has(filePath)) continue;
+      const fileResult = await api.validateDragFile(filePath);
+      if (fileResult) {
+        files.push({ ...fileResult, progress: 0, status: '等待' });
+        existingPaths.add(fileResult.path);
+        continue;
+      }
+      const name = filePath.split('/').pop();
+      const folderResult = await api.validateDragFolder(filePath, name);
+      if (folderResult) {
+        files.push({ ...folderResult, progress: 0, status: '等待' });
+        existingPaths.add(folderResult.path);
+      }
+    }
+
+    if (files.length > 0) {
+      dropZone.style.display = 'none';
+      renderFileList();
+      updateButtons();
+    }
+  });
+
+  await listen('pending-strings', (e) => {
+    const { texts } = e.payload || {};
+    if (!texts || texts.length === 0) return;
+    for (const text of texts) {
+      showToast(`收到文本: ${text.substring(0, 80)}${text.length > 80 ? '...' : ''}`);
+    }
+  });
 }
 
 // Window control via Tauri
@@ -225,6 +265,42 @@ function setupWindowControls() {
 async function init() {
   setupWindowControls();
   await setupEventListeners();
+
+  // Pick up any pending items from macOS context menu (cold-start)
+  try {
+    const pending = await api.getPendingItems();
+    if (pending && (pending.paths.length > 0 || pending.texts.length > 0)) {
+      if (pending.paths.length > 0) {
+        if (sendCompleted) resetFilesForRetry();
+        const existingPaths = new Set(files.map(f => f.path));
+        for (const filePath of pending.paths) {
+          if (existingPaths.has(filePath)) continue;
+          const fileResult = await api.validateDragFile(filePath);
+          if (fileResult) {
+            files.push({ ...fileResult, progress: 0, status: '等待' });
+            existingPaths.add(fileResult.path);
+            continue;
+          }
+          const name = filePath.split('/').pop();
+          const folderResult = await api.validateDragFolder(filePath, name);
+          if (folderResult) {
+            files.push({ ...folderResult, progress: 0, status: '等待' });
+            existingPaths.add(folderResult.path);
+          }
+        }
+      }
+      if (pending.texts.length > 0) {
+        for (const text of pending.texts) {
+          showToast(`收到文本: ${text.substring(0, 80)}${text.length > 80 ? '...' : ''}`);
+        }
+      }
+      if (files.length > 0) {
+        dropZone.style.display = 'none';
+        renderFileList();
+        updateButtons();
+      }
+    }
+  } catch (_) {}
 
   const info = await api.getLocalInfo();
   localInfo.textContent = `本机: ${info.name} (${info.ip})`;

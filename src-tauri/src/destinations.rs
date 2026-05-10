@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Destination {
@@ -37,11 +37,11 @@ pub struct Destination {
     pub domain: Option<String>,
 }
 
-pub fn get_dest_file_path(app_data_dir: &PathBuf) -> PathBuf {
+pub fn get_dest_file_path(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("destinations.json")
 }
 
-pub fn load_destinations(path: &PathBuf) -> Vec<Destination> {
+pub fn load_destinations(path: &Path) -> Vec<Destination> {
     match fs::read_to_string(path) {
         Ok(content) => {
             serde_json::from_str::<Vec<Destination>>(&content)
@@ -59,7 +59,7 @@ pub fn load_destinations(path: &PathBuf) -> Vec<Destination> {
     }
 }
 
-pub fn save_destinations(path: &PathBuf, destinations: &[Destination]) -> Result<(), String> {
+pub fn save_destinations(path: &Path, destinations: &[Destination]) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }

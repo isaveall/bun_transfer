@@ -409,6 +409,15 @@ pub fn dest_window_close(handle: AppHandle) {
     }
 }
 
+#[tauri::command]
+pub fn get_pending_items() -> serde_json::Value {
+    let (paths, texts) = crate::macos_bridge::pop_pending_items();
+    serde_json::json!({
+        "paths": paths,
+        "texts": texts,
+    })
+}
+
 // ---- Helpers ----
 
 fn get_local_ip_str() -> String {
@@ -490,7 +499,7 @@ fn parse_target_url(url: &str, smb_domain: Option<String>) -> Result<RemoteDest,
     };
 
     let host = parsed.host_str().unwrap_or("").to_string();
-    let port = parsed.port().unwrap_or_else(|| match dest_type {
+    let port = parsed.port().unwrap_or(match dest_type {
         "sftp" => 22,
         "ftp" => 21,
         "webdav" => 80,
@@ -518,7 +527,7 @@ fn parse_target_url(url: &str, smb_domain: Option<String>) -> Result<RemoteDest,
 
     Ok(RemoteDest {
         host,
-        port: port as u16,
+        port: port,
         user,
         pass,
         path: remaining_path,

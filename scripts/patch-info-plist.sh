@@ -26,7 +26,7 @@ echo "==> Patching Info.plist: $PLIST"
 
 # --- Service 1: Send Text ---
 /usr/libexec/PlistBuddy -c "Add :NSServices:0 dict" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :NSServices:0:NSMessage string handleSendText" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :NSServices:0:NSMessage string handleSendText:userData:error:" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSServices:0:NSPortName string $BUNDLE_ID" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSServices:0:NSMenuItem dict" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSServices:0:NSMenuItem:default string 传输到文件传输" "$PLIST"
@@ -36,7 +36,7 @@ echo "==> Patching Info.plist: $PLIST"
 
 # --- Service 2: Send Files ---
 /usr/libexec/PlistBuddy -c "Add :NSServices:1 dict" "$PLIST"
-/usr/libexec/PlistBuddy -c "Add :NSServices:1:NSMessage string handleSendFiles" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :NSServices:1:NSMessage string handleSendFiles:userData:error:" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSServices:1:NSPortName string $BUNDLE_ID" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSServices:1:NSMenuItem dict" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :NSServices:1:NSMenuItem:default string 传输到文件传输" "$PLIST"
